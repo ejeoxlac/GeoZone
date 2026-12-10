@@ -14,6 +14,18 @@ export const en = {
   'language.portuguese': 'Portuguese',
   'map.canvasLabel': 'Interactive world map',
   'map.loading': 'Loading world map…',
+  'drawing.label': 'Zone drawing tools',
+  'drawing.select': 'Select and edit',
+  'drawing.polygon': 'Draw polygon',
+  'drawing.rectangle': 'Draw rectangle',
+  'drawing.undo': 'Undo',
+  'drawing.redo': 'Redo',
+  'drawing.deleteSelected': 'Delete selected zone',
+  'drawing.help.select':
+    'Select a zone to drag it or edit its vertices. Drag a midpoint to add a vertex.',
+  'drawing.help.polygon':
+    'Click to add vertices, then click the first point or press Enter to finish. Press Escape to cancel.',
+  'drawing.help.rectangle': 'Click two opposite corners, or drag, to draw a rectangle.',
 } as const
 
 export type TranslationKey = keyof typeof en

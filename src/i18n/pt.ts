@@ -16,4 +16,17 @@ export const pt = {
   'language.portuguese': 'Português',
   'map.canvasLabel': 'Mapa-múndi interativo',
   'map.loading': 'Carregando o mapa-múndi…',
+  'drawing.label': 'Ferramentas para desenhar zonas',
+  'drawing.select': 'Selecionar e editar',
+  'drawing.polygon': 'Desenhar polígono',
+  'drawing.rectangle': 'Desenhar retângulo',
+  'drawing.undo': 'Desfazer',
+  'drawing.redo': 'Refazer',
+  'drawing.deleteSelected': 'Excluir zona selecionada',
+  'drawing.help.select':
+    'Selecione uma zona para arrastá-la ou editar seus vértices. Arraste um ponto médio para adicionar um vértice.',
+  'drawing.help.polygon':
+    'Clique para adicionar vértices; depois, clique no primeiro ponto ou pressione Enter para finalizar. Pressione Escape para cancelar.',
+  'drawing.help.rectangle':
+    'Clique em dois cantos opostos ou arraste para desenhar um retângulo.',
 } satisfies { [Key in keyof typeof en]: string }
