@@ -26,6 +26,33 @@ export const en = {
   'drawing.help.polygon':
     'Click to add vertices, then click the first point or press Enter to finish. Press Escape to cancel.',
   'drawing.help.rectangle': 'Click two opposite corners, or drag, to draw a rectangle.',
+  'properties.eyebrow': 'ZONE EDITOR',
+  'properties.title': 'Zone properties',
+  'properties.openPanel': 'Show zone properties',
+  'properties.collapse': 'Hide',
+  'properties.emptyTitle': 'No zone selected',
+  'properties.emptyDescription':
+    'Select a zone on the map or draw one to edit its details.',
+  'properties.detailsTitle': 'Details',
+  'properties.name': 'Name',
+  'properties.namePlaceholder': 'e.g. North delivery area',
+  'properties.nameHint': 'Leave blank to hide its map label.',
+  'properties.color': 'Zone color',
+  'properties.colorHint': 'Used for the zone fill and outline.',
+  'properties.customTitle': 'Custom properties',
+  'properties.customDescription': 'Add free-form key and value fields.',
+  'properties.addProperty': 'Add field',
+  'properties.noCustomProperties': 'No custom properties yet.',
+  'properties.key': 'Key',
+  'properties.keyPlaceholder': 'e.g. team',
+  'properties.value': 'Value',
+  'properties.valuePlaceholder': 'e.g. Operations',
+  'properties.keyError.empty': 'Enter a key.',
+  'properties.keyError.duplicate': 'This key is already used. Keys are case-sensitive.',
+  'properties.keyError.reserved': 'This key is reserved by GeoZone or Terra Draw.',
+  'properties.keyError.tooLong': 'Use at most 80 characters for a key.',
+  'properties.newProperty': 'New property',
+  'properties.removeProperty': 'Remove property',
 } as const
 
 export type TranslationKey = keyof typeof en

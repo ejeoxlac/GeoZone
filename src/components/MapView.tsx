@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { AttributionControl, Map as MapLibreMap, setWorkerUrl } from 'maplibre-gl'
+import {
+  AttributionControl,
+  Map as MapLibreMap,
+  Popup,
+  setWorkerUrl,
+  type MapMouseEvent,
+} from 'maplibre-gl'
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import type { FeatureCollection } from 'geojson'
 import {
@@ -14,9 +20,22 @@ import {
 import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter'
 import { getBasemap, type BasemapId } from '../config/basemaps'
 import { useI18n } from '../i18n'
+import {
+  DEFAULT_ZONE_COLOR,
+  getCustomProperties,
+  getZoneDisplayLabel,
+  getZoneColor,
+  getZoneProperties,
+  isJsonValue,
+  normalizeZoneName,
+  type JsonValue,
+} from '../lib/geo/zoneProperties'
 import type { ActiveTool } from '../store/types'
 
 setWorkerUrl(maplibreWorkerUrl)
+
+const ZONE_LABEL_SOURCE_ID = 'geozone-zone-labels'
+const ZONE_LABEL_LAYER_ID = 'geozone-zone-labels'
 
 type MapViewProps = {
   basemapId: BasemapId
@@ -28,8 +47,6 @@ type MapViewProps = {
   onToolChange: (activeTool: ActiveTool) => void
 }
 
-type JsonValue =
-  string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
 type DrawMode = 'select' | 'polygon' | 'rectangle'
 type DrawEventHandlers = {
   change: () => void
@@ -43,21 +60,6 @@ function getDrawMode(activeTool: ActiveTool): DrawMode {
   return 'select'
 }
 
-function isJsonValue(value: unknown): value is JsonValue {
-  if (
-    value === null ||
-    typeof value === 'string' ||
-    typeof value === 'number' ||
-    typeof value === 'boolean'
-  ) {
-    return true
-  }
-
-  if (Array.isArray(value)) return value.every(isJsonValue)
-  if (typeof value !== 'object') return false
-  return Object.values(value).every(isJsonValue)
-}
-
 function toDrawFeatures(features: FeatureCollection): GeoJSONStoreFeatures[] {
   return features.features.flatMap((feature) => {
     if (!feature.geometry || feature.geometry.type !== 'Polygon') return []
@@ -68,6 +70,15 @@ function toDrawFeatures(features: FeatureCollection): GeoJSONStoreFeatures[] {
     }
 
     properties.mode = properties.mode === 'rectangle' ? 'rectangle' : 'polygon'
+    properties.name = normalizeZoneName(properties.name)
+    properties.color =
+      typeof properties.color === 'string' ? getZoneColor(properties) : DEFAULT_ZONE_COLOR
+    const customProperties = getCustomProperties(properties.customProperties)
+    if (Object.keys(customProperties).length > 0) {
+      properties.customProperties = customProperties
+    } else {
+      delete properties.customProperties
+    }
 
     return [
       {
@@ -83,8 +94,168 @@ function toDrawFeatures(features: FeatureCollection): GeoJSONStoreFeatures[] {
 function toFeatureCollection(features: GeoJSONStoreFeatures[]): FeatureCollection {
   return {
     type: 'FeatureCollection',
-    features: features.filter((feature) => feature.geometry.type === 'Polygon'),
+    features: features
+      .filter((feature) => feature.geometry.type === 'Polygon')
+      .map((feature) => ({
+        ...feature,
+        properties: {
+          ...feature.properties,
+          name: normalizeZoneName(feature.properties.name),
+          color: getZoneColor(feature.properties),
+          ...(Object.keys(getCustomProperties(feature.properties.customProperties))
+            .length > 0
+            ? {
+                customProperties: getCustomProperties(
+                  feature.properties.customProperties,
+                ),
+              }
+            : {}),
+        },
+      })),
   }
+}
+
+function toZoneLabelCollection(features: FeatureCollection): FeatureCollection {
+  return {
+    type: 'FeatureCollection',
+    features: features.features.flatMap((feature) => {
+      if (!feature.geometry || feature.geometry.type !== 'Polygon') return []
+
+      const fullName = normalizeZoneName(getZoneProperties(feature.properties).name)
+      if (!fullName.trim()) return []
+
+      return [
+        {
+          type: 'Feature',
+          ...(feature.id === undefined ? {} : { id: feature.id }),
+          geometry: feature.geometry,
+          properties: {
+            label: getZoneDisplayLabel(fullName.trim()),
+            fullName,
+            color: getZoneColor(feature.properties),
+          },
+        },
+      ]
+    }),
+  }
+}
+
+function syncZoneLabels(map: MapLibreMap, features: FeatureCollection): void {
+  if (!map.isStyleLoaded()) {
+    const waitForStyleReady = () => {
+      requestAnimationFrame(() => syncZoneLabels(map, features))
+    }
+
+    map.once('idle', waitForStyleReady)
+    return
+  }
+
+  const labelFeatures = toZoneLabelCollection(features)
+  const source = map.getSource(ZONE_LABEL_SOURCE_ID)
+  if (source && 'setData' in source && typeof source.setData === 'function') {
+    source.setData(labelFeatures)
+  } else if (!source) {
+    map.addSource(ZONE_LABEL_SOURCE_ID, {
+      type: 'geojson',
+      data: labelFeatures,
+    })
+  }
+
+  if (!map.getLayer(ZONE_LABEL_LAYER_ID)) {
+    map.addLayer({
+      id: ZONE_LABEL_LAYER_ID,
+      type: 'symbol',
+      source: ZONE_LABEL_SOURCE_ID,
+      layout: {
+        'symbol-placement': 'point',
+        'text-field': ['get', 'label'],
+        'text-font': ['Noto Sans Regular'],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 0, 9, 4, 11, 8, 13, 12, 16],
+        'text-max-width': 9,
+        'text-anchor': 'center',
+        'text-padding': 2,
+        'text-allow-overlap': false,
+        'text-optional': true,
+      },
+      paint: {
+        'text-color': ['get', 'color'],
+        'text-halo-color': 'rgba(255, 255, 255, 0.96)',
+        'text-halo-width': 2.5,
+        'text-halo-blur': 0.5,
+      },
+    })
+  }
+}
+
+function getFeatureKey(feature: FeatureCollection['features'][number]): string | null {
+  if (typeof feature.id === 'number') return `number:${feature.id}`
+  if (typeof feature.id === 'string') return `string:${feature.id}`
+  return null
+}
+
+function hasSameFeatureGeometries(
+  previous: FeatureCollection,
+  next: FeatureCollection,
+): boolean {
+  if (previous.features.length !== next.features.length) return false
+
+  const previousById = new Map(
+    previous.features.map((feature) => [getFeatureKey(feature), feature]),
+  )
+
+  return next.features.every((feature) => {
+    const key = getFeatureKey(feature)
+    if (!key) return false
+    const previousFeature = previousById.get(key)
+    return previousFeature !== undefined && previousFeature.geometry === feature.geometry
+  })
+}
+
+function getFeaturePropertyUpdates(
+  previous: FeatureCollection['features'][number],
+  next: FeatureCollection['features'][number],
+): Record<string, JsonValue | undefined> {
+  const previousProperties = getZoneProperties(previous.properties)
+  const nextProperties = getZoneProperties(next.properties)
+  const updates: Record<string, JsonValue | undefined> = {}
+  const keys = new Set([
+    ...Object.keys(previousProperties),
+    ...Object.keys(nextProperties),
+  ])
+
+  for (const key of keys) {
+    const previousValue = previousProperties[key]
+    const nextValue = nextProperties[key]
+    if (Object.is(previousValue, nextValue)) continue
+    updates[key] = isJsonValue(nextValue) ? nextValue : undefined
+  }
+
+  return updates
+}
+
+function syncFeatureProperties(
+  draw: TerraDraw,
+  previous: FeatureCollection,
+  next: FeatureCollection,
+): boolean {
+  if (!hasSameFeatureGeometries(previous, next)) return false
+
+  const previousById = new Map(
+    previous.features.map((feature) => [getFeatureKey(feature), feature]),
+  )
+
+  for (const feature of next.features) {
+    const key = getFeatureKey(feature)
+    if (!key || feature.id === undefined) return false
+    const previousFeature = previousById.get(key)
+    if (!previousFeature) return false
+    const updates = getFeaturePropertyUpdates(previousFeature, feature)
+    if (Object.keys(updates).length > 0) {
+      draw.updateFeatureProperties(feature.id, updates)
+    }
+  }
+
+  return true
 }
 
 function updateHistoryState(
@@ -165,6 +336,42 @@ export function MapView({
     map.addControl(new AttributionControl({ compact: false }), 'bottom-right')
     mapRef.current = map
 
+    const zoneNamePopup = new Popup({
+      closeButton: false,
+      closeOnClick: false,
+      className: 'zone-name-tooltip',
+      offset: 10,
+    })
+    let hoveredFullName: string | null = null
+    const clearZoneNamePopup = () => {
+      hoveredFullName = null
+      zoneNamePopup.remove()
+      map.getCanvas().style.cursor = ''
+    }
+    const handleZoneLabelHover = (event: MapMouseEvent) => {
+      if (!map.getLayer(ZONE_LABEL_LAYER_ID)) return
+
+      const labelFeature = map.queryRenderedFeatures(event.point, {
+        layers: [ZONE_LABEL_LAYER_ID],
+      })[0]
+      const fullName = labelFeature?.properties?.fullName
+      if (typeof fullName !== 'string' || fullName.length === 0) {
+        clearZoneNamePopup()
+        return
+      }
+
+      map.getCanvas().style.cursor = 'help'
+      if (hoveredFullName !== fullName) {
+        hoveredFullName = fullName
+        zoneNamePopup.setText(fullName)
+      }
+      zoneNamePopup.setLngLat(event.lngLat)
+      if (!zoneNamePopup.isOpen()) zoneNamePopup.addTo(map)
+    }
+    map.on('mousemove', handleZoneLabelHover)
+    map.on('mouseout', clearZoneNamePopup)
+    map.on('style.load', clearZoneNamePopup)
+
     const stopDraw = () => {
       const draw = drawRef.current
       const handlers = drawHandlersRef.current
@@ -223,9 +430,9 @@ export function MapView({
               scale: null,
             },
             styles: {
-              selectedPolygonColor: '#0f766e',
+              selectedPolygonColor: (feature) => getZoneColor(feature.properties),
               selectedPolygonFillOpacity: 0.34,
-              selectedPolygonOutlineColor: '#0b5149',
+              selectedPolygonOutlineColor: (feature) => getZoneColor(feature.properties),
               selectedPolygonOutlineWidth: 3,
             },
           }),
@@ -234,9 +441,9 @@ export function MapView({
             keyEvents: { cancel: 'Escape', finish: 'Enter' },
             snapping: { toCoordinate: true, toLine: true, showSnappingPoint: true },
             styles: {
-              fillColor: '#2b8a68',
-              fillOpacity: 0.25,
-              outlineColor: '#176449',
+              fillColor: (feature) => getZoneColor(feature.properties),
+              fillOpacity: 0.3,
+              outlineColor: (feature) => getZoneColor(feature.properties),
               outlineOpacity: 1,
               outlineWidth: 2,
             },
@@ -245,9 +452,9 @@ export function MapView({
             modeName: 'rectangle',
             drawInteraction: 'click-move-or-drag',
             styles: {
-              fillColor: '#2b8a68',
-              fillOpacity: 0.25,
-              outlineColor: '#176449',
+              fillColor: (feature) => getZoneColor(feature.properties),
+              fillOpacity: 0.3,
+              outlineColor: (feature) => getZoneColor(feature.properties),
               outlineOpacity: 1,
               outlineWidth: 2,
             },
@@ -265,6 +472,7 @@ export function MapView({
         const nextFeatures = toFeatureCollection(draw.getSnapshot())
         lastAppliedFeaturesRef.current = nextFeatures
         featuresRef.current = nextFeatures
+        syncZoneLabels(targetMap, nextFeatures)
         onFeaturesChangeRef.current(nextFeatures)
         updateHistoryState(draw, setHistoryState)
       }
@@ -302,6 +510,7 @@ export function MapView({
       draw.addFeatures(toDrawFeatures(appFeatures))
       isApplyingStateRef.current = false
       lastAppliedFeaturesRef.current = appFeatures
+      syncZoneLabels(targetMap, appFeatures)
       draw.clearUndoRedoHistory()
       draw.setMode(getDrawMode(activeToolRef.current))
 
@@ -330,6 +539,9 @@ export function MapView({
 
     return () => {
       map.off('load', handleMapLoad)
+      map.off('mousemove', handleZoneLabelHover)
+      map.off('mouseout', clearZoneNamePopup)
+      map.off('style.load', clearZoneNamePopup)
       const pendingStyleLoad = pendingStyleLoadRef.current
       if (pendingStyleLoad) map.off('style.load', pendingStyleLoad)
       pendingStyleLoadRef.current = null
@@ -337,6 +549,7 @@ export function MapView({
       stopDraw()
       stopDrawRef.current = null
       attachDrawRef.current = null
+      zoneNamePopup.remove()
       map.remove()
       if (mapRef.current === map) mapRef.current = null
     }
@@ -394,17 +607,29 @@ export function MapView({
 
   useEffect(() => {
     const draw = drawRef.current
-    if (!draw || features === lastAppliedFeaturesRef.current) return
+    const previousFeatures = lastAppliedFeaturesRef.current
+    if (!draw || features === previousFeatures) return
 
     isApplyingStateRef.current = true
     try {
-      draw.clear()
-      draw.addFeatures(toDrawFeatures(features))
-      draw.clearUndoRedoHistory()
+      const propertiesOnly =
+        previousFeatures !== null &&
+        syncFeatureProperties(draw, previousFeatures, features)
+
+      if (!propertiesOnly) {
+        draw.clear()
+        draw.addFeatures(toDrawFeatures(features))
+        draw.clearUndoRedoHistory()
+      }
+
       lastAppliedFeaturesRef.current = features
     } finally {
       isApplyingStateRef.current = false
     }
+
+    featuresRef.current = features
+    const map = mapRef.current
+    if (map) syncZoneLabels(map, features)
     updateHistoryState(draw, setHistoryState)
   }, [features])
 

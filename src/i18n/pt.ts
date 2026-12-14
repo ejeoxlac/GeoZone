@@ -29,4 +29,33 @@ export const pt = {
     'Clique para adicionar vértices; depois, clique no primeiro ponto ou pressione Enter para finalizar. Pressione Escape para cancelar.',
   'drawing.help.rectangle':
     'Clique em dois cantos opostos ou arraste para desenhar um retângulo.',
+  'properties.eyebrow': 'EDITOR DE ZONAS',
+  'properties.title': 'Propriedades da zona',
+  'properties.openPanel': 'Mostrar propriedades da zona',
+  'properties.collapse': 'Ocultar',
+  'properties.emptyTitle': 'Nenhuma zona selecionada',
+  'properties.emptyDescription':
+    'Selecione uma zona no mapa ou desenhe uma para editar seus detalhes.',
+  'properties.detailsTitle': 'Detalhes',
+  'properties.name': 'Nome',
+  'properties.namePlaceholder': 'ex.: Área de entrega norte',
+  'properties.nameHint': 'Deixe em branco para ocultar o rótulo no mapa.',
+  'properties.color': 'Cor da zona',
+  'properties.colorHint': 'Usada no preenchimento e no contorno da zona.',
+  'properties.customTitle': 'Propriedades personalizadas',
+  'properties.customDescription': 'Adicione campos livres de chave e valor.',
+  'properties.addProperty': 'Adicionar campo',
+  'properties.noCustomProperties': 'Ainda não há propriedades personalizadas.',
+  'properties.key': 'Chave',
+  'properties.keyPlaceholder': 'ex.: equipe',
+  'properties.value': 'Valor',
+  'properties.valuePlaceholder': 'ex.: Operações',
+  'properties.keyError.empty': 'Informe uma chave.',
+  'properties.keyError.duplicate':
+    'Esta chave já está em uso. Diferenciamos maiúsculas de minúsculas nas chaves.',
+  'properties.keyError.reserved':
+    'Esta chave é reservada pelo GeoZone ou pelo Terra Draw.',
+  'properties.keyError.tooLong': 'A chave pode ter no máximo 80 caracteres.',
+  'properties.newProperty': 'Nova propriedade',
+  'properties.removeProperty': 'Remover propriedade',
 } satisfies { [Key in keyof typeof en]: string }

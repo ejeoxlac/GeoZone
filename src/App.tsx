@@ -1,19 +1,69 @@
+import { useState } from 'react'
+import type { FeatureCollection } from 'geojson'
 import './App.css'
 import { MapControls } from './components/MapControls'
 import { MapView } from './components/MapView'
+import {
+  ZonePropertiesPanel,
+  type ZonePropertiesPatch,
+} from './components/ZonePropertiesPanel'
 import { useI18n } from './i18n'
+import { getZoneProperties } from './lib/geo/zoneProperties'
 import { useAppStore } from './store'
 import type { ActiveTool } from './store/types'
+
+function getDefaultPropertiesPanelState(): boolean {
+  if (typeof window === 'undefined') return true
+  if (typeof window.matchMedia !== 'function') return true
+  return !window.matchMedia('(max-width: 680px)').matches
+}
 
 function App() {
   const { state, dispatch } = useAppStore()
   const { t } = useI18n()
+  const [isPropertiesPanelOpen, setPropertiesPanelOpen] = useState(
+    getDefaultPropertiesPanelState,
+  )
+
+  const selectedFeature =
+    state.selectedFeatureId === null
+      ? null
+      : (state.features.features.find(
+          (feature) => feature.id === state.selectedFeatureId,
+        ) ?? null)
 
   const handleToolChange = (activeTool: ActiveTool) => {
     dispatch({ type: 'set-tool', activeTool })
     if (activeTool !== 'select') {
       dispatch({ type: 'select-feature', featureId: null })
     }
+  }
+
+  const handleZonePropertiesChange = (patch: ZonePropertiesPatch) => {
+    const featureId = state.selectedFeatureId
+    if (featureId === null) return
+
+    const features: FeatureCollection = {
+      ...state.features,
+      features: state.features.features.map((feature) =>
+        feature.id === featureId
+          ? {
+              ...feature,
+              properties: {
+                ...getZoneProperties(feature.properties),
+                ...patch,
+              },
+            }
+          : feature,
+      ),
+    }
+
+    dispatch({ type: 'set-features', features })
+  }
+
+  const handleSelectFeature = (featureId: string | number | null) => {
+    dispatch({ type: 'select-feature', featureId })
+    if (featureId !== null) setPropertiesPanelOpen(true)
   }
 
   return (
@@ -24,8 +74,15 @@ function App() {
         activeTool={state.activeTool}
         selectedFeatureId={state.selectedFeatureId}
         onFeaturesChange={(features) => dispatch({ type: 'set-features', features })}
-        onSelectFeature={(featureId) => dispatch({ type: 'select-feature', featureId })}
+        onSelectFeature={handleSelectFeature}
         onToolChange={handleToolChange}
+      />
+      <ZonePropertiesPanel
+        feature={selectedFeature}
+        selectedFeatureId={state.selectedFeatureId}
+        isOpen={isPropertiesPanelOpen}
+        onToggle={() => setPropertiesPanelOpen((isOpen) => !isOpen)}
+        onChange={handleZonePropertiesChange}
       />
 
       <header className="app-header">
