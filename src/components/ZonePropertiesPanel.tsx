@@ -97,6 +97,7 @@ export function ZonePropertiesPanel({
       getCustomProperties(getZoneProperties(feature?.properties).customProperties),
     ),
   )
+  const [isMobileExpanded, setMobileExpanded] = useState(false)
   const previousFeatureIdRef = useRef<string | number | null>(selectedFeatureId)
   const featureProperties = getZoneProperties(feature?.properties)
   const name = normalizeZoneName(featureProperties.name)
@@ -107,6 +108,7 @@ export function ZonePropertiesPanel({
     if (previousFeatureIdRef.current === selectedFeatureId) return
     previousFeatureIdRef.current = selectedFeatureId
     setRows(createRows(customProperties))
+    setMobileExpanded(false)
   }, [customProperties, selectedFeatureId])
 
   const stopMapKeyboardShortcuts = (event: KeyboardEvent<HTMLElement>) => {
@@ -198,8 +200,10 @@ export function ZonePropertiesPanel({
         <button
           type="button"
           className="zone-properties-open-button"
+          data-has-selection={feature !== null && selectedFeatureId !== null}
           aria-expanded={false}
           aria-controls={PANEL_ID}
+          title={t('properties.openPanel')}
           onClick={onToggle}
         >
           {t('properties.openPanel')}
@@ -208,6 +212,8 @@ export function ZonePropertiesPanel({
       <aside
         id={PANEL_ID}
         className="zone-properties-panel"
+        data-has-selection={hasSelection}
+        data-mobile-expanded={isMobileExpanded}
         aria-labelledby="zone-properties-title"
         hidden={!isOpen}
         onKeyDown={stopMapKeyboardShortcuts}
@@ -228,6 +234,45 @@ export function ZonePropertiesPanel({
           </button>
         </header>
 
+        {hasSelection && (
+          <div className="mobile-zone-sheet-header">
+            <button
+              type="button"
+              className="mobile-sheet-toggle"
+              aria-expanded={isMobileExpanded}
+              aria-controls="zone-properties-content"
+              aria-label={t(
+                isMobileExpanded
+                  ? 'properties.collapseMobile'
+                  : 'properties.expandMobile',
+              )}
+              title={t(
+                isMobileExpanded
+                  ? 'properties.collapseMobile'
+                  : 'properties.expandMobile',
+              )}
+              onClick={() => setMobileExpanded((expanded) => !expanded)}
+            >
+              <span className="mobile-sheet-handle" aria-hidden="true" />
+              <span className="mobile-sheet-title">
+                {name.trim() || t('properties.unnamedZone')}
+              </span>
+              <span className="mobile-sheet-chevron" aria-hidden="true">
+                {isMobileExpanded ? '⌄' : '⌃'}
+              </span>
+            </button>
+            <button
+              type="button"
+              className="mobile-sheet-close"
+              aria-label={t('properties.closeMobile')}
+              title={t('properties.closeMobile')}
+              onClick={onToggle}
+            >
+              ×
+            </button>
+          </div>
+        )}
+
         {!hasSelection ? (
           <div className="zone-properties-empty" role="status">
             <span className="zone-properties-empty-mark" aria-hidden="true">
@@ -237,7 +282,7 @@ export function ZonePropertiesPanel({
             <p>{t('properties.emptyDescription')}</p>
           </div>
         ) : (
-          <div className="zone-properties-content">
+          <div id="zone-properties-content" className="zone-properties-content">
             <section
               className="zone-properties-section"
               aria-labelledby="zone-details-title"

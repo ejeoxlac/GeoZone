@@ -298,6 +298,20 @@
   height: 100%;
 }
 
+.touch-vertex-preview {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  transform: translate(-50%, -50%);
+  width: 20px;
+  height: 20px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: var(--mobile-active-border, #176449);
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
 .map-viewport {
   z-index: 0;
   background: #e8eee8;
@@ -407,7 +421,7 @@
   }
 }
 
-@media (max-width: 680px) {
+@media (max-width: 639px), (max-height: 480px) {
   .app-header {
     top: 10px;
     right: 10px;
@@ -711,7 +725,7 @@
   line-height: 1.5;
 }
 
-@media (max-width: 680px) {
+@media (max-width: 639px), (max-height: 480px) {
   .zone-properties-panel {
     top: auto;
     right: 10px;
@@ -738,5 +752,503 @@
   .zone-properties-open-button {
     right: 10px;
     bottom: 58px;
+  }
+}
+
+.mobile-settings {
+  display: none;
+}
+
+.mobile-zone-sheet-header {
+  display: none;
+}
+
+.drawing-button-icon,
+.tool-active-indicator {
+  display: none;
+}
+
+@media (max-width: 639px), (max-height: 480px) {
+  html {
+    height: 100%;
+    overscroll-behavior: none;
+  }
+
+  body,
+  #root {
+    height: 100%;
+    min-height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  .app-shell {
+    --mobile-surface: var(--bg, #fff);
+    --mobile-field: var(--bg, #fff);
+    --mobile-border: var(--border, #dfe6e4);
+    --mobile-text: var(--text-h, #183d31);
+    --mobile-muted: var(--text, #586867);
+    --mobile-shadow: var(--shadow, 0 8px 24px rgba(34, 48, 57, 0.16));
+    --mobile-active: #e8f4ec;
+    --mobile-active-border: #176449;
+    --mobile-active-text: #14583e;
+    height: 100dvh;
+    min-height: 100dvh;
+    overflow: hidden;
+    color: var(--mobile-text);
+    color-scheme: light dark;
+  }
+
+  .app-shell[data-theme='light'] {
+    --mobile-surface: #fff;
+    --mobile-field: #fff;
+    --mobile-border: #dfe6e4;
+    --mobile-text: #243b34;
+    --mobile-muted: #586867;
+    --mobile-shadow: 0 12px 32px rgba(34, 48, 57, 0.16);
+    color-scheme: light;
+  }
+
+  .app-shell[data-theme='dark'] {
+    --mobile-surface: #1d222b;
+    --mobile-field: #272d38;
+    --mobile-border: #444c59;
+    --mobile-text: #f1f5f4;
+    --mobile-muted: #bac3cb;
+    --mobile-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    --mobile-active: #294b3e;
+    --mobile-active-border: #8ed3ae;
+    --mobile-active-text: #ecfff3;
+    color-scheme: dark;
+  }
+
+  .app-header {
+    z-index: 6;
+    top: calc(env(safe-area-inset-top, 0px) + 8px);
+    right: calc(env(safe-area-inset-right, 0px) + 8px);
+    left: calc(env(safe-area-inset-left, 0px) + 8px);
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+  }
+
+  .brand-panel {
+    width: auto;
+    max-width: calc(100vw - 130px);
+    min-height: 44px;
+    gap: 8px;
+    padding: 4px 8px;
+    border-color: var(--mobile-border);
+    background: var(--mobile-surface);
+    box-shadow: var(--mobile-shadow);
+    color: var(--mobile-text);
+  }
+
+  .brand-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: rgba(48, 135, 90, 0.18);
+    color: var(--mobile-text);
+    font-size: 18px;
+  }
+
+  .brand-copy {
+    min-width: 0;
+  }
+
+  .brand-eyebrow,
+  .brand-description {
+    display: none;
+  }
+
+  .brand-name {
+    overflow: hidden;
+    color: var(--mobile-text);
+    font-size: 19px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .map-controls-desktop {
+    display: none;
+  }
+
+  .mobile-settings {
+    position: relative;
+    display: block;
+    flex: 0 0 auto;
+    pointer-events: auto;
+  }
+
+  .mobile-settings-trigger,
+  .mobile-settings-close {
+    display: inline-flex;
+    min-width: 44px;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 7px 10px;
+    border: 1px solid var(--mobile-border);
+    border-radius: 12px;
+    background: var(--mobile-surface);
+    box-shadow: var(--mobile-shadow);
+    color: var(--mobile-text);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .mobile-settings-popover {
+    position: absolute;
+    z-index: 8;
+    top: calc(100% + 8px);
+    right: 0;
+    display: grid;
+    width: min(
+      292px,
+      calc(
+        100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 16px
+      )
+    );
+    max-height: calc(
+      100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 72px
+    );
+    gap: 13px;
+    overflow: auto;
+    padding: 14px;
+    border: 1px solid var(--mobile-border);
+    border-radius: 14px;
+    background: var(--mobile-surface);
+    box-shadow: var(--mobile-shadow);
+    color: var(--mobile-text);
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+  }
+
+  .mobile-settings-popover[hidden] {
+    display: none;
+  }
+
+  .mobile-settings-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .mobile-settings-heading h2 {
+    margin: 0;
+    color: var(--mobile-text);
+    font-size: 16px;
+  }
+
+  .mobile-settings-close {
+    width: 44px;
+    padding: 0;
+    box-shadow: none;
+    font-size: 22px;
+  }
+
+  .mobile-settings-popover .control-field {
+    min-width: 0;
+    gap: 5px;
+    color: var(--mobile-text);
+  }
+
+  .mobile-settings-popover .control-label {
+    color: var(--mobile-muted);
+  }
+
+  .mobile-settings-popover .control-field select {
+    min-height: 44px;
+    padding: 8px 34px 8px 10px;
+    border-color: var(--mobile-border);
+    background-color: var(--mobile-field);
+    color: var(--mobile-text);
+    font-size: 14px;
+  }
+
+  .drawing-toolbar {
+    top: calc(env(safe-area-inset-top, 0px) + 60px);
+    right: calc(env(safe-area-inset-right, 0px) + 8px);
+    left: calc(env(safe-area-inset-left, 0px) + 8px);
+    display: flex;
+    width: auto;
+    max-width: calc(
+      100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 16px
+    );
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 4px;
+    border-color: var(--mobile-border);
+    border-radius: 12px;
+    background: var(--mobile-surface);
+    box-shadow: var(--mobile-shadow);
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    touch-action: pan-x;
+  }
+
+  .drawing-toolbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .drawing-tool-buttons,
+  .drawing-action-buttons {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    gap: 3px;
+  }
+
+  .drawing-toolbar button {
+    position: relative;
+    display: grid;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    flex: 0 0 44px;
+    padding: 5px;
+    place-items: center;
+    border-color: var(--mobile-border);
+    background: var(--mobile-field);
+    color: var(--mobile-text);
+    touch-action: manipulation;
+  }
+
+  .drawing-button-icon {
+    display: grid;
+    place-items: center;
+  }
+
+  .drawing-button-label {
+    display: none;
+  }
+
+  .tool-active-indicator {
+    position: absolute;
+    top: 1px;
+    right: 1px;
+    display: grid;
+    width: 14px;
+    height: 14px;
+    place-items: center;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    background: var(--mobile-field);
+    color: var(--mobile-text);
+    font-size: 9px;
+    font-weight: 800;
+    line-height: 1;
+  }
+
+  .drawing-toolbar button[aria-pressed='true'] {
+    border: 2px solid var(--mobile-active-border);
+    background: var(--mobile-active);
+    color: var(--mobile-active-text);
+  }
+
+  .drawing-toolbar-help {
+    display: none;
+  }
+
+  .map-canvas,
+  .maplibregl-canvas-container,
+  .maplibregl-canvas {
+    touch-action: none;
+  }
+
+  .zone-properties-panel {
+    top: auto;
+    right: calc(env(safe-area-inset-right, 0px) + 8px);
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+    left: calc(env(safe-area-inset-left, 0px) + 8px);
+    width: auto;
+    height: 88px;
+    max-height: min(50dvh, 440px);
+    border-color: var(--mobile-border);
+    border-radius: 16px;
+    background: var(--mobile-surface);
+    box-shadow: var(--mobile-shadow);
+    color: var(--mobile-text);
+    transition: height 180ms ease;
+  }
+
+  .zone-properties-panel[data-has-selection='false'] {
+    display: none;
+  }
+
+  .zone-properties-panel[data-mobile-expanded='true'] {
+    height: min(50dvh, 440px);
+    max-height: 50dvh;
+  }
+
+  .zone-properties-header {
+    display: none;
+  }
+
+  .mobile-zone-sheet-header {
+    display: flex;
+    min-height: 86px;
+    flex: 0 0 auto;
+    align-items: stretch;
+    gap: 8px;
+    padding: 3px 8px;
+  }
+
+  .zone-properties-panel .mobile-sheet-toggle {
+    display: grid;
+    min-width: 0;
+    min-height: 76px;
+    flex: 1 1 auto;
+    grid-template-columns: minmax(0, 1fr) 24px;
+    grid-template-rows: 12px minmax(0, 1fr);
+    align-items: center;
+    padding: 4px 6px;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--mobile-text);
+    text-align: left;
+    touch-action: manipulation;
+  }
+
+  .mobile-sheet-handle {
+    width: 38px;
+    height: 4px;
+    grid-column: 1 / -1;
+    justify-self: center;
+    border-radius: 99px;
+    background: var(--mobile-muted);
+    opacity: 0.65;
+  }
+
+  .mobile-sheet-title {
+    overflow: hidden;
+    color: var(--mobile-text);
+    font-size: 14px;
+    font-weight: 720;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mobile-sheet-chevron {
+    color: var(--mobile-text);
+    font-size: 20px;
+    text-align: center;
+  }
+
+  .zone-properties-panel .mobile-sheet-close {
+    display: grid;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    align-self: center;
+    padding: 0;
+    place-items: center;
+    border-color: var(--mobile-border);
+    background: var(--mobile-field);
+    color: var(--mobile-text);
+    font-size: 23px;
+    touch-action: manipulation;
+  }
+
+  .zone-properties-content {
+    display: none;
+    min-height: 0;
+    flex: 1 1 auto;
+    overflow: auto;
+    padding: 8px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+  }
+
+  .zone-properties-panel[data-mobile-expanded='true'] .zone-properties-content {
+    display: block;
+  }
+
+  .zone-properties-panel .zone-properties-field,
+  .zone-properties-panel .zone-properties-section h3 {
+    color: var(--mobile-text);
+  }
+
+  .zone-properties-panel .zone-properties-hint,
+  .zone-properties-panel .zone-properties-section-heading p,
+  .zone-properties-panel .zone-properties-no-custom {
+    color: var(--mobile-muted);
+  }
+
+  .zone-properties-panel .zone-properties-field input[type='text'],
+  .zone-properties-panel .zone-color-field code {
+    border-color: var(--mobile-border);
+    background: var(--mobile-field);
+    color: var(--mobile-text);
+  }
+
+  .zone-properties-panel button {
+    border-color: var(--mobile-border);
+    background: var(--mobile-field);
+    color: var(--mobile-text);
+  }
+
+  .zone-properties-open-button {
+    right: auto;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+    left: calc(env(safe-area-inset-left, 0px) + 12px);
+    min-width: 44px;
+    min-height: 44px;
+    padding: 8px 12px;
+    border-color: var(--mobile-border);
+    background: var(--mobile-surface);
+    box-shadow: var(--mobile-shadow);
+    color: var(--mobile-text);
+  }
+
+  .zone-properties-open-button[data-has-selection='false'] {
+    display: none;
+  }
+
+  .maplibregl-ctrl-bottom-right {
+    right: calc(env(safe-area-inset-right, 0px) + 8px);
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+  }
+
+  .maplibregl-ctrl-attrib {
+    max-width: min(calc(100vw - 24px), 520px);
+    background: var(--mobile-surface);
+    color: var(--mobile-text);
+    font-size: 10px;
+  }
+
+  .app-shell:has(.zone-properties-panel[data-has-selection='true']:not([hidden]))
+    .maplibregl-ctrl-bottom-right {
+    bottom: calc(96px + env(safe-area-inset-bottom, 0px) + 8px);
+  }
+
+  .app-shell:has(.zone-properties-panel[data-mobile-expanded='true']:not([hidden]))
+    .maplibregl-ctrl-bottom-right {
+    bottom: calc(50dvh + env(safe-area-inset-bottom, 0px) + 8px);
+  }
+
+  :focus-visible {
+    outline-offset: 2px;
+  }
+}
+
+@media (max-width: 639px), (max-height: 480px) {
+  @media (prefers-reduced-motion: reduce) {
+    .zone-properties-panel {
+      transition: none;
+    }
   }
 }

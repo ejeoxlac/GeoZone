@@ -7,7 +7,7 @@ import {
   type MapMouseEvent,
 } from 'maplibre-gl'
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
-import type { FeatureCollection } from 'geojson'
+import type { FeatureCollection, Polygon, Position } from 'geojson'
 import {
   TerraDraw,
   TerraDrawPolygonMode,
@@ -53,6 +53,15 @@ type DrawEventHandlers = {
   select: (featureId: string | number) => void
   deselect: (featureId: string | number) => void
   history: () => void
+}
+type TouchVertexDrag = {
+  pointerId: number
+  featureId: string | number
+  ringIndex: number
+  coordinateIndex: number
+  geometry: Polygon
+  startX: number
+  startY: number
 }
 
 function getDrawMode(activeTool: ActiveTool): DrawMode {
@@ -274,6 +283,55 @@ const TOOL_OPTIONS: ReadonlyArray<{
   { id: 'rectangle', nameKey: 'drawing.rectangle' },
 ]
 
+type DrawingIconName = 'select' | 'polygon' | 'rectangle' | 'undo' | 'redo' | 'delete'
+
+function DrawingIcon({ name }: { name: DrawingIconName }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="22"
+      height="22"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {name === 'select' && <path d="M5 3v17l5-5 3 6 3-1-3-6 7-.5L5 3Z" />}
+      {name === 'polygon' && (
+        <>
+          <path d="m5 5 14 2-3 12-12-5 1-9Z" />
+          <circle cx="5" cy="5" r="1.25" fill="currentColor" />
+          <circle cx="19" cy="7" r="1.25" fill="currentColor" />
+          <circle cx="16" cy="19" r="1.25" fill="currentColor" />
+          <circle cx="4" cy="14" r="1.25" fill="currentColor" />
+        </>
+      )}
+      {name === 'rectangle' && <rect x="4" y="5" width="16" height="14" rx="1.5" />}
+      {name === 'undo' && (
+        <>
+          <path d="M9 8 5 12l4 4" />
+          <path d="M5 12h8a6 6 0 0 1 6 6" />
+        </>
+      )}
+      {name === 'redo' && (
+        <>
+          <path d="m15 8 4 4-4 4" />
+          <path d="M19 12h-8a6 6 0 0 0-6 6" />
+        </>
+      )}
+      {name === 'delete' && (
+        <>
+          <path d="M4 7h16" />
+          <path d="m6 7 1 13h10l1-13" />
+          <path d="M9 7V4h6v3m-5 4v5m4-5v5" />
+        </>
+      )}
+    </svg>
+  )
+}
+
 export function MapView({
   basemapId,
   features,
@@ -298,6 +356,8 @@ export function MapView({
   const lastAppliedFeaturesRef = useRef<FeatureCollection | null>(null)
   const selectedDrawFeatureIdRef = useRef<string | number | null>(null)
   const isApplyingStateRef = useRef(false)
+  const touchVertexDragRef = useRef<TouchVertexDrag | null>(null)
+  const suppressMapTouchRef = useRef(false)
   const [isLoading, setIsLoading] = useState(true)
   const [historyState, setHistoryState] = useState({ canUndo: false, canRedo: false })
   const { t } = useI18n()
@@ -335,6 +395,7 @@ export function MapView({
 
     map.addControl(new AttributionControl({ compact: false }), 'bottom-right')
     mapRef.current = map
+    let touchPreviewMarker: HTMLElement | null = null
 
     const zoneNamePopup = new Popup({
       closeButton: false,
@@ -348,6 +409,180 @@ export function MapView({
       zoneNamePopup.remove()
       map.getCanvas().style.cursor = ''
     }
+    const handleTouchPointerDown = (event: PointerEvent) => {
+      if (event.pointerType !== 'touch') return
+
+      suppressMapTouchRef.current = false
+      if (activeToolRef.current !== 'select') return
+
+      const selectedId = selectedFeatureIdRef.current
+      const draw = drawRef.current
+      if (selectedId === null || !draw?.hasFeature(selectedId)) return
+
+      const eventTarget = event.target
+      if (!(eventTarget instanceof Node) || !map.getCanvas().contains(eventTarget)) {
+        return
+      }
+
+      const selectedFeature = featuresRef.current.features.find(
+        (feature) => feature.id === selectedId,
+      )
+      if (!selectedFeature || selectedFeature.geometry?.type !== 'Polygon') return
+
+      let closestVertex:
+        | {
+            ringIndex: number
+            coordinateIndex: number
+            distance: number
+            coordinate: Position
+          }
+        | undefined
+
+      selectedFeature.geometry.coordinates.forEach((ring, ringIndex) => {
+        ring.forEach((coordinate, coordinateIndex) => {
+          const longitude = coordinate[0]
+          const latitude = coordinate[1]
+          if (typeof longitude !== 'number' || typeof latitude !== 'number') return
+          const point = map.project([longitude, latitude])
+          const distance = Math.hypot(point.x - event.clientX, point.y - event.clientY)
+          if (!closestVertex || distance < closestVertex.distance) {
+            closestVertex = {
+              ringIndex,
+              coordinateIndex,
+              distance,
+              coordinate,
+            }
+          }
+        })
+      })
+
+      if (!closestVertex || closestVertex.distance > 30) return
+
+      event.preventDefault()
+      event.stopPropagation()
+      event.stopImmediatePropagation()
+      suppressMapTouchRef.current = true
+      touchVertexDragRef.current = {
+        pointerId: event.pointerId,
+        featureId: selectedId,
+        ringIndex: closestVertex.ringIndex,
+        coordinateIndex: closestVertex.coordinateIndex,
+        geometry: selectedFeature.geometry,
+        startX: event.clientX,
+        startY: event.clientY,
+      }
+      map.getCanvas().style.cursor = 'grabbing'
+    }
+
+    const handleTouchPointerMove = (event: PointerEvent) => {
+      const drag = touchVertexDragRef.current
+      if (!drag || drag.pointerId !== event.pointerId) return
+
+      event.preventDefault()
+      event.stopPropagation()
+      event.stopImmediatePropagation()
+
+      if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 3) {
+        if (!touchPreviewMarker) {
+          const markerElement = document.createElement('div')
+          markerElement.className = 'touch-vertex-preview'
+          markerElement.setAttribute('aria-hidden', 'true')
+          touchPreviewMarker = markerElement
+          map.getContainer().appendChild(markerElement)
+        }
+        const mapBounds = map.getContainer().getBoundingClientRect()
+        touchPreviewMarker.style.left = `${event.clientX - mapBounds.left}px`
+        touchPreviewMarker.style.top = `${event.clientY - mapBounds.top}px`
+      }
+    }
+
+    const finishTouchVertexDrag = (event: PointerEvent, shouldCommit: boolean) => {
+      const drag = touchVertexDragRef.current
+      if (!drag || drag.pointerId !== event.pointerId) return
+
+      event.preventDefault()
+      event.stopPropagation()
+      event.stopImmediatePropagation()
+      const lngLat = map.unproject([event.clientX, event.clientY])
+      const distance = Math.hypot(
+        event.clientX - drag.startX,
+        event.clientY - drag.startY,
+      )
+      try {
+        if (shouldCommit && distance > 3) {
+          const coordinates = drag.geometry.coordinates.map((ring) =>
+            ring.map((coordinate) => [...coordinate] as Position),
+          )
+          const ring = coordinates[drag.ringIndex]
+          const originalCoordinate = ring?.[drag.coordinateIndex]
+          if (ring && originalCoordinate) {
+            const precision = 1_000_000_000
+            const nextCoordinate: Position = [
+              Math.round(lngLat.lng * precision) / precision,
+              Math.round(lngLat.lat * precision) / precision,
+              ...originalCoordinate.slice(2),
+            ]
+            ring[drag.coordinateIndex] = nextCoordinate
+            if (drag.coordinateIndex === 0 && ring.length > 1) {
+              ring[ring.length - 1] = [...nextCoordinate]
+            } else if (drag.coordinateIndex === ring.length - 1 && ring.length > 1) {
+              ring[0] = [...nextCoordinate]
+            }
+            drawRef.current?.updateFeatureGeometry(drag.featureId, {
+              ...drag.geometry,
+              coordinates,
+            })
+          }
+        }
+      } catch (error) {
+        console.warn('Terra Draw rejected the touch vertex move.', error)
+      } finally {
+        touchPreviewMarker?.remove()
+        touchPreviewMarker = null
+        touchVertexDragRef.current = null
+        map.getCanvas().style.cursor = ''
+        window.setTimeout(() => {
+          suppressMapTouchRef.current = false
+        }, 0)
+      }
+    }
+
+    const handleTouchPointerUp = (event: PointerEvent) => {
+      finishTouchVertexDrag(event, true)
+    }
+    const handleTouchPointerCancel = (event: PointerEvent) => {
+      finishTouchVertexDrag(event, false)
+    }
+    const suppressMapTouchGesture = (event: TouchEvent) => {
+      if (!suppressMapTouchRef.current) return
+      event.preventDefault()
+      event.stopPropagation()
+      event.stopImmediatePropagation()
+      if (event.type === 'touchend' || event.type === 'touchcancel') {
+        suppressMapTouchRef.current = false
+      }
+    }
+
+    window.addEventListener('pointerdown', handleTouchPointerDown, true)
+    window.addEventListener('pointermove', handleTouchPointerMove, true)
+    window.addEventListener('pointerup', handleTouchPointerUp, true)
+    window.addEventListener('pointercancel', handleTouchPointerCancel, true)
+    window.addEventListener('touchstart', suppressMapTouchGesture, {
+      capture: true,
+      passive: false,
+    })
+    window.addEventListener('touchmove', suppressMapTouchGesture, {
+      capture: true,
+      passive: false,
+    })
+    window.addEventListener('touchend', suppressMapTouchGesture, {
+      capture: true,
+      passive: false,
+    })
+    window.addEventListener('touchcancel', suppressMapTouchGesture, {
+      capture: true,
+      passive: false,
+    })
     const handleZoneLabelHover = (event: MapMouseEvent) => {
       if (!map.getLayer(ZONE_LABEL_LAYER_ID)) return
 
@@ -542,6 +777,18 @@ export function MapView({
       map.off('mousemove', handleZoneLabelHover)
       map.off('mouseout', clearZoneNamePopup)
       map.off('style.load', clearZoneNamePopup)
+      window.removeEventListener('pointerdown', handleTouchPointerDown, true)
+      window.removeEventListener('pointermove', handleTouchPointerMove, true)
+      window.removeEventListener('pointerup', handleTouchPointerUp, true)
+      window.removeEventListener('pointercancel', handleTouchPointerCancel, true)
+      window.removeEventListener('touchstart', suppressMapTouchGesture, true)
+      window.removeEventListener('touchmove', suppressMapTouchGesture, true)
+      window.removeEventListener('touchend', suppressMapTouchGesture, true)
+      window.removeEventListener('touchcancel', suppressMapTouchGesture, true)
+      touchPreviewMarker?.remove()
+      touchPreviewMarker = null
+      touchVertexDragRef.current = null
+      suppressMapTouchRef.current = false
       const pendingStyleLoad = pendingStyleLoadRef.current
       if (pendingStyleLoad) map.off('style.load', pendingStyleLoad)
       pendingStyleLoadRef.current = null
@@ -677,10 +924,20 @@ export function MapView({
             <button
               key={option.id}
               type="button"
+              aria-label={t(option.nameKey)}
+              title={t(option.nameKey)}
               aria-pressed={getDrawMode(activeTool) === option.id}
               onClick={() => onToolChangeRef.current(option.id)}
             >
-              {t(option.nameKey)}
+              <span className="drawing-button-icon">
+                <DrawingIcon name={option.id} />
+              </span>
+              <span className="drawing-button-label">{t(option.nameKey)}</span>
+              {getDrawMode(activeTool) === option.id && (
+                <span className="tool-active-indicator" aria-hidden="true">
+                  ✓
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -689,18 +946,41 @@ export function MapView({
           role="group"
           aria-label={t('drawing.label')}
         >
-          <button type="button" onClick={undo} disabled={!historyState.canUndo}>
-            {t('drawing.undo')}
-          </button>
-          <button type="button" onClick={redo} disabled={!historyState.canRedo}>
-            {t('drawing.redo')}
+          <button
+            type="button"
+            aria-label={t('drawing.undo')}
+            title={t('drawing.undo')}
+            onClick={undo}
+            disabled={!historyState.canUndo}
+          >
+            <span className="drawing-button-icon">
+              <DrawingIcon name="undo" />
+            </span>
+            <span className="drawing-button-label">{t('drawing.undo')}</span>
           </button>
           <button
             type="button"
+            aria-label={t('drawing.redo')}
+            title={t('drawing.redo')}
+            onClick={redo}
+            disabled={!historyState.canRedo}
+          >
+            <span className="drawing-button-icon">
+              <DrawingIcon name="redo" />
+            </span>
+            <span className="drawing-button-label">{t('drawing.redo')}</span>
+          </button>
+          <button
+            type="button"
+            aria-label={t('drawing.deleteSelected')}
+            title={t('drawing.deleteSelected')}
             onClick={deleteSelectedFeature}
             disabled={activeTool !== 'select' || selectedFeatureId === null}
           >
-            {t('drawing.deleteSelected')}
+            <span className="drawing-button-icon">
+              <DrawingIcon name="delete" />
+            </span>
+            <span className="drawing-button-label">{t('drawing.deleteSelected')}</span>
           </button>
         </div>
         <p className="drawing-toolbar-help">{t(helpKey)}</p>

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FeatureCollection } from 'geojson'
 import './App.css'
-import { MapControls } from './components/MapControls'
+import { MapControls, type UiTheme } from './components/MapControls'
 import { MapView } from './components/MapView'
 import {
   ZonePropertiesPanel,
@@ -15,12 +15,13 @@ import type { ActiveTool } from './store/types'
 function getDefaultPropertiesPanelState(): boolean {
   if (typeof window === 'undefined') return true
   if (typeof window.matchMedia !== 'function') return true
-  return !window.matchMedia('(max-width: 680px)').matches
+  return !window.matchMedia('(max-width: 639px), (max-height: 480px)').matches
 }
 
 function App() {
   const { state, dispatch } = useAppStore()
   const { t } = useI18n()
+  const [theme, setTheme] = useState<UiTheme>('system')
   const [isPropertiesPanelOpen, setPropertiesPanelOpen] = useState(
     getDefaultPropertiesPanelState,
   )
@@ -67,7 +68,7 @@ function App() {
   }
 
   return (
-    <main className="app-shell">
+    <main className="app-shell" data-theme={theme}>
       <MapView
         basemapId={state.basemapId}
         features={state.features}
@@ -99,6 +100,8 @@ function App() {
         <MapControls
           basemapId={state.basemapId}
           onBasemapChange={(basemapId) => dispatch({ type: 'set-basemap', basemapId })}
+          theme={theme}
+          onThemeChange={setTheme}
         />
       </header>
     </main>
